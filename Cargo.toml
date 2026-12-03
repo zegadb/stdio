@@ -25,9 +25,12 @@ include = [
 # or stderr, and has no capability to do anything else. Every dependency below
 # is optional and comes only with the `telemetry` feature.
 [dependencies]
-# The telemetry client's blocking HTTPS (rustls with ring, webpki roots; no
-# gzip of responses, no cookies, no JSON helpers).
-ureq = { version = "3.5", default-features = false, features = ["rustls"], optional = true }
+# The telemetry client's blocking HTTPS (rustls, webpki roots; no gzip of
+# responses, no cookies, no JSON helpers). rustls runs on aws-lc-rs, never
+# ring, for the hybrid post-quantum key exchange X25519MLKEM768
+# (addiscorp/audit#117); `telemetry::tls_config` hands it to ureq.
+ureq = { version = "3.5", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"], optional = true }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "prefer-post-quantum", "std", "tls12"], optional = true }
 # gzip of request bodies (wire §2).
 flate2 = { version = "1.1", optional = true }
 # Records, batches and the spool's lines.
@@ -39,7 +42,11 @@ getrandom = { version = "0.3", optional = true }
 default = []
 # The optional telemetry client (stdio::telemetry; docs/telemetry-wire.md).
 # Off by default: without it the crate has no dependencies and no network code.
-telemetry = ["dep:ureq", "dep:flate2", "dep:serde_json", "dep:getrandom"]
+telemetry = ["dep:ureq", "dep:rustls", "dep:flate2", "dep:serde_json", "dep:getrandom"]
+
+[dev-dependencies]
+# telemetry.rs's TLS test: a throwaway certificate for a local TLS server.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs", "pem"] }
 
 [[test]]
 name = "telemetry"
